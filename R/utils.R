@@ -295,6 +295,14 @@ resp_process <- function(resp, output = c("df", "jsonlist", "raw", "resp", "text
         } else if (output == "text") {
             return(df_response$name)
         }
+    } else if (grepl("api/pull|api/push", resp$url)) { # process pull and push endpoints
+        df_response <- tibble::tibble(status = httr2::resp_body_json(resp)$status)
+
+        if (output == "df") {
+            return(df_response)
+        } else if (output == "text") {
+            return(df_response$status)
+        }
     } else if (grepl("api/version", resp$url)) {
         return(httr2::resp_body_json(resp)$version)
     }

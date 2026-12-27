@@ -4,7 +4,8 @@ library(ollamar)
 test_that("push function works with basic input", {
     skip_if_not(test_connection(logical = TRUE), "Ollama server not available")
 
-    expect_s3_class(push("mattw/pygmalion:latest"), "httr2_response")
+    # not allowed to push these models, so a non-streaming push fails
+    expect_error(push("mattw/pygmalion:latest"))
 
     # wrong output type
     expect_error(push("mattw/pygmalion:latest", output = "abc"))
@@ -13,6 +14,10 @@ test_that("push function works with basic input", {
     streaming <- c(TRUE, FALSE)
     for (model in models) {
         for (stream in streaming) {
+            if (!stream) {
+                expect_error(push(model, stream = stream))
+                next
+            }
             resp <- push(model, stream = stream)
             # expect_s3_class(push(model, output = "resp"), "httr2_response")
             # expect_s3_class(push(model, output = "df"), "data.frame")
@@ -29,4 +34,22 @@ test_that("push function works with basic input", {
         }
 
     }
+})
+
+test_that("push sends stream and insecure in the request body", {
+    req_sent <- NULL
+    local_mocked_bindings(req_perform = function(req, ...) {
+        req_sent <<- req
+        httr2::response(
+            url = req$url,
+            headers = list(`Content-Type` = "application/json"),
+            body = charToRaw('{"status":"success"}')
+        )
+    }, .package = "httr2")
+
+    result <- push("user/model:latest", insecure = TRUE, output = "df")
+    expect_false(req_sent$body$data$stream)
+    expect_true(req_sent$body$data$insecure)
+    expect_equal(result$status, "success")
+    expect_equal(push("user/model:latest", output = "text"), "success")
 })

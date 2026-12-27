@@ -575,8 +575,8 @@ pull <- function(name, stream = FALSE, insecure = FALSE, endpoint = "/api/pull",
     req <- create_request(endpoint, host)
     req <- httr2::req_method(req, "POST")
 
-    body_json <- list(name = name, insecure = insecure)
-    req <- httr2::req_body_json(req, body_json, stream = stream)
+    body_json <- list(name = name, insecure = insecure, stream = stream)
+    req <- httr2::req_body_json(req, body_json)
 
     if (!stream) {
         tryCatch(
@@ -649,8 +649,7 @@ push <- function(name, insecure = FALSE, stream = FALSE, output = c("resp", "jso
 
     req <- create_request(endpoint, host)
     req <- httr2::req_method(req, "POST")
-    body_json <- list(name = name)
-    req <- httr2::req_body_json(req, body_json, stream = stream)
+    req <- httr2::req_body_json(req, body_json)
 
     if (!stream) {
         tryCatch(

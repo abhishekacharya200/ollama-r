@@ -6,10 +6,7 @@ test_that("pull function works", {
 
     # streaming is FALSE by default
     # wrong model
-    result <- pull('WRONGMODEL')
-    expect_s3_class(result, "httr2_response")
-    expect_equal(result$status_code, 200)
-    expect_vector(result$body)
+    expect_error(pull('WRONGMODEL'))
 
     # correct model
     result <- pull('llama3')
@@ -32,7 +29,7 @@ test_that("pull function works", {
 
     # correct model
     result <- pull('snowflake-arctic-embed:22m', stream = TRUE)
-    # for this endpoint, even when stream = FALSE, the response is chunked)
+    # streamed responses are chunked
     expect_true(httr2::resp_headers(result)$`Transfer-Encoding` == "chunked")
     expect_s3_class(result, "httr2_response")
     expect_equal(result$status_code, 200)
@@ -47,7 +44,7 @@ test_that("pull function works", {
 
     # insecure parameter
     expect_s3_class(pull('llama3', stream = FALSE, insecure = TRUE), "httr2_response")
-    expect_s3_class(pull('sdafd', stream = FALSE, insecure = FALSE), "httr2_response")
+    expect_s3_class(pull('llama3', stream = FALSE, insecure = FALSE), "httr2_response")
     expect_s3_class(pull('sdafd', stream = TRUE, insecure = TRUE), "httr2_response")
     expect_s3_class(pull('sdafd', stream = TRUE, insecure = FALSE), "httr2_response")
 
@@ -55,3 +52,20 @@ test_that("pull function works", {
 
 })
 
+test_that("pull sends stream and insecure in the request body", {
+    req_sent <- NULL
+    local_mocked_bindings(req_perform = function(req, ...) {
+        req_sent <<- req
+        httr2::response(
+            url = req$url,
+            headers = list(`Content-Type` = "application/json"),
+            body = charToRaw('{"status":"success"}')
+        )
+    }, .package = "httr2")
+
+    result <- pull("llama3", insecure = TRUE)
+    expect_false(req_sent$body$data$stream)
+    expect_true(req_sent$body$data$insecure)
+    expect_equal(resp_process(result, "df")$status, "success")
+    expect_equal(resp_process(result, "text"), "success")
+})
